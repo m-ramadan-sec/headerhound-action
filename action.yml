@@ -1,0 +1,33 @@
+name: 'HeaderHound Snapshot Audit'
+description: 'Check a saved HTTP response against HeaderHound rules and enforce a minimum score offline.'
+author: 'Mohamed Ramadan'
+branding:
+  icon: 'shield'
+  color: 'blue'
+inputs:
+  report:
+    description: 'Workspace-relative JSON file'
+    required: true
+  min-score:
+    description: 'Required integer score, from 0 through 100'
+    default: '80'
+    required: false
+outputs:
+  score:
+    description: 'Security score out of 100'
+    value: ${{ steps.check.outputs.score }}
+  grade:
+    description: 'HeaderHound letter grade'
+    value: ${{ steps.check.outputs.grade }}
+  findings:
+    description: 'Count of findings'
+    value: ${{ steps.check.outputs.findings }}
+runs:
+  using: composite
+  steps:
+    - id: check
+      shell: bash
+      env:
+        REPORT: ${{ inputs.report }}
+        MINIMUM: ${{ inputs.min-score }}
+      run: python3 -I -B "$GITHUB_ACTION_PATH/run.py"
