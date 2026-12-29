@@ -1,8 +1,12 @@
 # HeaderHound Snapshot Audit
 
+[HeaderHound website](https://headerhound.moramadan.com/) · [العربية](https://headerhound.moramadan.com/ar.html) · [Action release](https://github.com/m-ramadan-sec/headerhound-action/releases/tag/v1.0.0) · [Example snapshot](example.json)
+
 [![Offline tests](https://github.com/m-ramadan-sec/headerhound-action/actions/workflows/test.yml/badge.svg)](https://github.com/m-ramadan-sec/headerhound-action/actions/workflows/test.yml)
 
 Check a saved HTTP response against HeaderHound rules and enforce a minimum score offline. Use a sanitized fixture from your own integration tests to catch changes to CSP, HSTS, cookie flags and other browser security controls before deployment.
+
+Use a response snapshot containing `scheme`, `status` and `headers`. The HeaderHound CLI exports analysis results, which cannot be used as the input snapshot.
 
 ## Try it
 
