@@ -1,6 +1,6 @@
 # <img src="assets/badge.png" width="40" alt=""> HeaderHound Snapshot Audit
 
-[HeaderHound website](https://headerhound.moramadan.com/) · [العربية](https://headerhound.moramadan.com/ar.html) · [Marketplace](https://github.com/marketplace/actions/headerhound-snapshot-audit) · [Action release](https://github.com/m-ramadan-sec/headerhound-action/releases/tag/v1.0.1) · [Example snapshot](example.json)
+[HeaderHound website](https://headerhound.moramadan.com/) · [العربية](https://headerhound.moramadan.com/ar/) · [Marketplace](https://github.com/marketplace/actions/headerhound-snapshot-audit) · [Action release](https://github.com/m-ramadan-sec/headerhound-action/releases/tag/v1.0.1) · [Example snapshot](example.json)
 
 [![Offline tests](https://github.com/m-ramadan-sec/headerhound-action/actions/workflows/test.yml/badge.svg)](https://github.com/m-ramadan-sec/headerhound-action/actions/workflows/test.yml)
 
