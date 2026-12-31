@@ -69,3 +69,5 @@ Supply one header mapping. Use synthetic values for Set-Cookie, optionally as an
 The packaged [HeaderHound 0.2.0](https://github.com/m-ramadan-sec/headerhound/tree/a22eed088d7e39a221f311cc1967dda067c2607a/src/headerhound) analyzer, models and package initializer are unmodified. Their [upstream MIT license](headerhound/LICENSE) is included. No network client is bundled.
 
 Run `python3 -B -m unittest -v` locally. [MIT license](LICENSE) · [Security](SECURITY.md)
+
+Maintained by [Mohamed Ramadan](https://www.moramadan.com/) ([m-ramadan-sec](https://github.com/m-ramadan-sec)).
