@@ -1,6 +1,6 @@
-# <img src="assets/mark.svg" width="40" alt=""> HeaderHound Snapshot Audit
+# <img src="assets/badge.png" width="40" alt=""> HeaderHound Snapshot Audit
 
-[HeaderHound website](https://headerhound.moramadan.com/) · [العربية](https://headerhound.moramadan.com/ar.html) · [Marketplace](https://github.com/marketplace/actions/headerhound-snapshot-audit) · [Action release](https://github.com/m-ramadan-sec/headerhound-action/releases/tag/v1.0.0) · [Example snapshot](example.json)
+[HeaderHound website](https://headerhound.moramadan.com/) · [العربية](https://headerhound.moramadan.com/ar.html) · [Marketplace](https://github.com/marketplace/actions/headerhound-snapshot-audit) · [Action release](https://github.com/m-ramadan-sec/headerhound-action/releases/tag/v1.0.1) · [Example snapshot](example.json)
 
 [![Offline tests](https://github.com/m-ramadan-sec/headerhound-action/actions/workflows/test.yml/badge.svg)](https://github.com/m-ramadan-sec/headerhound-action/actions/workflows/test.yml)
 
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: m-ramadan-sec/headerhound-action@v1.0.0
+      - uses: m-ramadan-sec/headerhound-action@v1.0.1
         id: review
         with:
           report: report.json

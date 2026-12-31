@@ -3,7 +3,7 @@ description: 'Check a saved HTTP response against HeaderHound rules and enforce 
 author: 'Mohamed Ramadan'
 branding:
   icon: 'shield'
-  color: 'blue'
+  color: 'orange'
 inputs:
   report:
     description: 'Workspace-relative JSON file'
