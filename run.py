@@ -1,25 +1,62 @@
+"""Isolated entry point for the composite Action."""
+
+import json
 import os
-from pathlib import Path
 import sys
+import tempfile
+from pathlib import Path
 
-# Python runs in isolated mode. Import only the packaged analyzer.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check import evaluate  # noqa: E402
+from check import review, summarize  # noqa: E402
+from headerhound.policy import load_policy  # noqa: E402
+from headerhound.sarif import sarif, source_uri  # noqa: E402
 
 
-def main():
-    root = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
-    relative = Path(os.environ["REPORT"])
+def workspace_file(root, name):
+    relative = Path(name)
     if relative.is_absolute() or ".." in relative.parts or relative.suffix != ".json":
         raise ValueError
     path = (root / relative).resolve(strict=True)
     if not path.is_relative_to(root) or not path.is_file():
         raise ValueError
-    with path.open("rb") as handle:
+    return path
+
+
+def read_report(root, name):
+    with workspace_file(root, name).open("rb") as handle:
         raw = handle.read(1048577)
     if len(raw) > 1048576:
         raise ValueError
-    output, summary, passed = evaluate(raw, float(os.environ["MINIMUM"]))
+    return raw
+
+
+def main():
+    root = Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)
+    raw = read_report(root, os.environ["REPORT"])
+    baseline = os.getenv("HH_BASELINE")
+    config = os.getenv("HH_CONFIG")
+    source = os.getenv("HH_SOURCE")
+    policy = load_policy(str(workspace_file(root, config)) if config else None)
+    reviews = review(raw, read_report(root, baseline) if baseline else None, policy)
+    output, summary, passed = summarize(
+        reviews, float(os.environ["MINIMUM"]), os.getenv("HH_FAIL_ON", "")
+    )
+    if source:
+        uri = source_uri(source)
+        path = (root / source).resolve(strict=True)
+        if not path.is_relative_to(root) or not path.is_file():
+            raise ValueError
+        doc = sarif(reviews, uri, 1)
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            dir=os.environ["RUNNER_TEMP"],
+            prefix="headerhound-",
+            suffix=".sarif",
+            encoding="utf-8",
+            delete=False,
+        ) as handle:
+            json.dump(doc, handle)
+            output["sarif"] = handle.name
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
         for key, value in output.items():
             print(f"{key}={value}", file=f)
@@ -33,5 +70,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception:
-        print("::error::Cannot process input. Check the local JSON file, schema and threshold.")
+        print("::error::Cannot process input. Check the local JSON files, policy and source path.")
         sys.exit(2)

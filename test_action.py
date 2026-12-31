@@ -1,10 +1,10 @@
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 from check import evaluate
 
@@ -37,8 +37,104 @@ class TestPolicy(unittest.TestCase):
             (root / "large.json").write_bytes(b"x" * 1048577)
             (root / "escape.json").symlink_to(Path("example.json").resolve())
             for name in ["large.json", "../fixture_only.json", "escape.json", "/fixture_only.json"]:
-                result = subprocess.run([sys.executable, "-I", "-B", "run.py"], capture_output=True,
-                    env=dict(os.environ, REPORT=name, GITHUB_WORKSPACE=directory, MINIMUM="0",
-                             GITHUB_OUTPUT=os.devnull, GITHUB_STEP_SUMMARY=os.devnull))
+                result = subprocess.run(
+                    [sys.executable, "-I", "-B", "run.py"],
+                    capture_output=True,
+                    env=dict(
+                        os.environ,
+                        REPORT=name,
+                        GITHUB_WORKSPACE=directory,
+                        MINIMUM="0",
+                        GITHUB_OUTPUT=os.devnull,
+                        GITHUB_STEP_SUMMARY=os.devnull,
+                    ),
+                )
                 self.assertEqual(result.returncode, 2)
                 self.assertNotIn(b"fixture_only", result.stdout + result.stderr)
+
+
+class TestReportReview(unittest.TestCase):
+    def run_action(self, report, status, **inputs):
+        with tempfile.TemporaryDirectory() as directory:
+            temp = Path(directory)
+            env = {
+                "GITHUB_WORKSPACE": str(Path.cwd()),
+                "REPORT": report,
+                "MINIMUM": "0",
+                "GITHUB_OUTPUT": str(temp / "outputs"),
+                "GITHUB_STEP_SUMMARY": str(temp / "summary"),
+                "RUNNER_TEMP": directory,
+                **inputs,
+            }
+            result = subprocess.run(
+                [sys.executable, "-I", "-B", "run.py"],
+                capture_output=True,
+                env=env,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, status, result.stdout + result.stderr)
+            self.assertNotIn("fixture_only", result.stdout + result.stderr)
+            if status == 2:
+                self.assertFalse((temp / "outputs").exists())
+                return None
+            outputs = dict(
+                line.split("=", 1) for line in (temp / "outputs").read_text().splitlines()
+            )
+            summary = (temp / "summary").read_text()
+            sarif = None
+            if "sarif" in outputs:
+                self.assertEqual(Path(outputs["sarif"]).parent.resolve(), temp.resolve())
+                sarif = json.loads(Path(outputs["sarif"]).read_text())
+            self.assertNotIn("shop.example.test", str((summary, sarif, outputs)))
+            return outputs, summary, sarif
+
+    def test_equal_score(self):
+        out, summary, doc = self.run_action(
+            "examples/current.json",
+            1,
+            HH_BASELINE="examples/baseline.json",
+            HH_CONFIG="examples/policy.json",
+            HH_SOURCE="examples/current.json",
+        )
+        self.assertEqual(out["regressions"], "1")
+        self.assertEqual(out["score"], "100")
+        self.assertIn("BASELINE_HEADER_WEAKENED", summary)
+        self.assertEqual(doc["runs"][0]["results"][0]["ruleId"], "BASELINE_HEADER_WEAKENED")
+        self.run_action(
+            "examples/baseline.json", 0, HH_BASELINE="examples/current.json", HH_FAIL_ON="low"
+        )
+
+    def test_reject_invalid_options(self):
+        for key, value in [
+            ("HH_BASELINE", "../fixture_only.json"),
+            ("HH_CONFIG", "example.json"),
+            ("HH_SOURCE", "../fixture_only.txt"),
+            ("HH_SOURCE", "no-such-file.txt"),
+            ("HH_FAIL_ON", "invalid"),
+            ("MINIMUM", "nan"),
+        ]:
+            self.run_action("example.json", 2, **{key: value})
+
+    def test_batch(self):
+        d = json.loads(Path("examples/current.json").read_text())
+        other = dict(d, target="https://shop.example.test/order", headers={})
+        out, _, passed = evaluate(json.dumps({"reports": [d, other]}), 80)
+        self.assertFalse(passed)
+        self.assertEqual(out["responses"], 2)
+        self.assertEqual(out["score"], 29)
+        with self.assertRaises(ValueError):
+            evaluate(json.dumps({"reports": [d, d]}), 0)
+
+    def test_duplicate_keys(self):
+        with self.assertRaises(ValueError):
+            evaluate(b'{"headers":{},"headers":{}}', 0)
+
+    def test_severity_and_csp(self):
+        from check import review, summarize
+        from headerhound.policy import load_policy
+
+        data = json.loads(Path("example.json").read_text())
+        data["headers"]["Content-Security-Policy"] = "default-src 'self'; script-src 'unsafe-eval'"
+        reviews = review(json.dumps(data), None, load_policy("examples/policy.json"))
+        self.assertFalse(summarize(reviews, 0, "high")[2])

@@ -18,3 +18,18 @@ jobs:
         env:
           RESULT: ${{ steps.fixture.outputs.score }}
         run: test "$RESULT" = "100"
+      - id: comparison
+        uses: ./
+        with:
+          report: examples/baseline.json
+          baseline: examples/current.json
+          config: examples/policy.json
+          fail-on: high
+          sarif-source: examples/baseline.json
+      - name: Verify the clean SARIF export
+        env:
+          FILE: ${{ steps.comparison.outputs.sarif }}
+          REGRESSIONS: ${{ steps.comparison.outputs.regressions }}
+        run: |
+          test "$REGRESSIONS" = "0"
+          python3 -I -c 'import json, os; assert json.load(open(os.environ["FILE"]))["runs"][0]["results"] == []'

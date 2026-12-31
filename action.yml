@@ -1,5 +1,5 @@
 name: 'HeaderHound Snapshot Audit'
-description: 'Check a saved HTTP response against HeaderHound rules and enforce a minimum score offline.'
+description: 'Compare HTTP security headers offline, gate regressions and export SARIF from saved snapshots or HeaderHound reports.'
 author: 'Mohamed Ramadan'
 branding:
   icon: 'shield'
@@ -8,11 +8,32 @@ inputs:
   report:
     description: 'Workspace-relative JSON file'
     required: true
+  baseline:
+    description: 'Optional workspace-relative baseline JSON for the same targets'
+    required: false
+  config:
+    description: 'Optional HeaderHound policy JSON with severities and dated exceptions'
+    required: false
+  fail-on:
+    description: 'Optional severity threshold (low, medium or high)'
+    required: false
+  sarif-source:
+    description: 'Optional repository-relative file to associate with results and enable SARIF export'
+    required: false
   min-score:
     description: 'Required integer score, from 0 through 100'
     default: '80'
     required: false
 outputs:
+  regressions:
+    description: 'Count of regressions against the baseline'
+    value: ${{ steps.check.outputs.regressions }}
+  responses:
+    description: 'Count of reviewed responses'
+    value: ${{ steps.check.outputs.responses }}
+  sarif:
+    description: 'Path to the optional SARIF file under runner.temp'
+    value: ${{ steps.check.outputs.sarif }}
   score:
     description: 'Security score out of 100'
     value: ${{ steps.check.outputs.score }}
@@ -29,5 +50,9 @@ runs:
       shell: bash
       env:
         REPORT: ${{ inputs.report }}
+        HH_BASELINE: ${{ inputs.baseline }}
+        HH_CONFIG: ${{ inputs.config }}
+        HH_FAIL_ON: ${{ inputs.fail-on }}
+        HH_SOURCE: ${{ inputs.sarif-source }}
         MINIMUM: ${{ inputs.min-score }}
       run: python3 -I -B "$GITHUB_ACTION_PATH/run.py"
