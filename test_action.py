@@ -16,7 +16,12 @@ class TestPolicy(unittest.TestCase):
         self.assertEqual(output["score"], 100)
 
     def test_failure_and_privacy(self):
-        data = {"headers": {"Set-Cookie": ["session=fixture_only"], "Server": "fixture_only"}}
+        data = {
+            "headers": {
+                "Set-Cookie": ["session=fixture_only"],
+                "Server": "fixture_only",
+            }
+        }
         output, summary, passed = evaluate(json.dumps(data), 100.0)
         self.assertFalse(passed)
         self.assertNotIn("fixture_only", str((output, summary)))
@@ -27,7 +32,13 @@ class TestPolicy(unittest.TestCase):
         self.assertFalse(evaluate(b'{"headers":{}}', 100.0)[2])
 
     def test_invalid(self):
-        for value in [b"{}", b"null", b"[]", b"{", b'{"headers":{"A":"value","a":"duplicate"}}']:
+        for value in [
+            b"{}",
+            b"null",
+            b"[]",
+            b"{",
+            b'{"headers":{"A":"value","a":"duplicate"}}',
+        ]:
             with self.assertRaises(ValueError):
                 evaluate(value, 0.0)
 
@@ -36,10 +47,16 @@ class TestPolicy(unittest.TestCase):
             root = Path(directory)
             (root / "large.json").write_bytes(b"x" * 1048577)
             (root / "escape.json").symlink_to(Path("example.json").resolve())
-            for name in ["large.json", "../fixture_only.json", "escape.json", "/fixture_only.json"]:
+            for name in [
+                "large.json",
+                "../fixture_only.json",
+                "escape.json",
+                "/fixture_only.json",
+            ]:
                 result = subprocess.run(
                     [sys.executable, "-I", "-B", "run.py"],
                     capture_output=True,
+                    check=False,
                     env=dict(
                         os.environ,
                         REPORT=name,
@@ -102,7 +119,10 @@ class TestReportReview(unittest.TestCase):
         self.assertIn("BASELINE_HEADER_WEAKENED", summary)
         self.assertEqual(doc["runs"][0]["results"][0]["ruleId"], "BASELINE_HEADER_WEAKENED")
         self.run_action(
-            "examples/baseline.json", 0, HH_BASELINE="examples/current.json", HH_FAIL_ON="low"
+            "examples/baseline.json",
+            0,
+            HH_BASELINE="examples/current.json",
+            HH_FAIL_ON="low",
         )
 
     def test_reject_invalid_options(self):
@@ -138,3 +158,45 @@ class TestReportReview(unittest.TestCase):
         data["headers"]["Content-Security-Policy"] = "default-src 'self'; script-src 'unsafe-eval'"
         reviews = review(json.dumps(data), None, load_policy("examples/policy.json"))
         self.assertFalse(summarize(reviews, 0, "high")[2])
+
+    def test_response_bundle_policy(self):
+        settings = {"HH_CONFIG": "examples/cors-policy.json", "HH_FAIL_ON": "high"}
+        out, summary, sarif = self.run_action(
+            "examples/responses.json",
+            1,
+            HH_SOURCE="examples/responses.json",
+            **settings,
+        )
+        self.assertEqual(out["score"], "100")
+        self.assertEqual(out["responses"], "2")
+        self.assertIn("CORS_ORIGIN_OUTSIDE_POLICY", summary)
+        self.assertNotIn("retired.example.test", str((sarif, summary)))
+        self.assertEqual(sarif["runs"][0]["results"][0]["ruleId"], "CORS_ORIGIN_OUTSIDE_POLICY")
+        self.run_action(
+            "examples/retested.json",
+            0,
+            HH_BASELINE="examples/responses.json",
+            **settings,
+        )
+
+    def test_recurrence(self):
+        out, _, _ = self.run_action(
+            "examples/responses.json",
+            1,
+            HH_CONFIG="examples/cors-policy.json",
+            HH_BASELINE="examples/retested.json",
+        )
+        self.assertEqual(out["regressions"], "1")
+
+    def test_strict_response_input(self):
+        data = json.loads(Path("examples/responses.json").read_text())
+        for bad in [
+            dict(data, headers={}),
+            dict(data, reports=[]),
+            dict(data, site="https://u@host"),
+        ]:
+            with self.assertRaises(ValueError):
+                evaluate(json.dumps(bad), 0)
+        data["responses"][0]["headers"]["Cookie"] = "fixture_only"
+        with self.assertRaises(ValueError):
+            evaluate(json.dumps(data), 0)

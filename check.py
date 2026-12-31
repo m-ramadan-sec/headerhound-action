@@ -8,6 +8,7 @@ from headerhound.analyzer import assess
 from headerhound.models import Severity
 from headerhound.policy import Policy
 from headerhound.reports import _restore, _unique
+from headerhound.responses import parse_responses
 from headerhound.safety import MAX_ROUTES
 
 
@@ -50,7 +51,9 @@ def observations(raw):
     data = json.loads(raw, object_pairs_hook=_unique)
     if not isinstance(data, dict):
         raise ValueError
-    if "reports" in data:
+    if "responses" in data or "format" in data:
+        results = parse_responses(data)
+    elif "reports" in data:
         items = data["reports"]
         if not isinstance(items, list) or not 1 <= len(items) <= MAX_ROUTES or "headers" in data:
             raise ValueError

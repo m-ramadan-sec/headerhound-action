@@ -1,18 +1,18 @@
 name: 'HeaderHound Snapshot Audit'
-description: 'Compare HTTP security headers offline, gate regressions and export SARIF from saved snapshots or HeaderHound reports.'
+description: 'Review saved responses offline, enforce CORS allowlists, compare HTTP security headers and export SARIF.'
 author: 'Mohamed Ramadan'
 branding:
   icon: 'shield'
   color: 'orange'
 inputs:
   report:
-    description: 'Workspace-relative JSON file'
+    description: 'Workspace-relative JSON snapshot, CLI report or saved response bundle'
     required: true
   baseline:
     description: 'Optional workspace-relative baseline JSON for the same targets'
     required: false
   config:
-    description: 'Optional HeaderHound policy JSON with severities and dated exceptions'
+    description: 'Optional HeaderHound policy JSON with exact CORS origins, severities and dated exceptions'
     required: false
   fail-on:
     description: 'Optional severity threshold (low, medium or high)'

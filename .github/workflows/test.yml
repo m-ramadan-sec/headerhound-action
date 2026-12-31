@@ -33,3 +33,17 @@ jobs:
         run: |
           test "$REGRESSIONS" = "0"
           python3 -I -c 'import json, os; assert json.load(open(os.environ["FILE"]))["runs"][0]["results"] == []'
+      - id: retest
+        uses: ./
+        with:
+          report: examples/retested.json
+          baseline: examples/responses.json
+          config: examples/cors-policy.json
+          fail-on: high
+      - name: Check the retest covers both routes
+        env:
+          COUNT: ${{ steps.retest.outputs.responses }}
+          REGRESSIONS: ${{ steps.retest.outputs.regressions }}
+        run: |
+          test "$COUNT" = "2"
+          test "$REGRESSIONS" = "0"
