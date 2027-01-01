@@ -1,12 +1,19 @@
 # <img src="assets/badge.png" width="40" alt=""> HeaderHound Snapshot Audit
 
-[HeaderHound website](https://headerhound.moramadan.com/) · [العربية](https://headerhound.moramadan.com/ar/) · [Marketplace](https://github.com/marketplace/actions/headerhound-snapshot-audit) · [Action release](https://github.com/m-ramadan-sec/headerhound-action/releases/tag/v1.2.0) · [Example snapshot](example.json)
+[HeaderHound website](https://headerhound.moramadan.com/) · [العربية](https://headerhound.moramadan.com/ar/) · [Marketplace](https://github.com/marketplace/actions/headerhound-snapshot-audit) · [Action release](https://github.com/m-ramadan-sec/headerhound-action/releases/tag/v1.3.0) · [Example snapshot](example.json)
 
 [![Offline tests](https://github.com/m-ramadan-sec/headerhound-action/actions/workflows/test.yml/badge.svg)](https://github.com/m-ramadan-sec/headerhound-action/actions/workflows/test.yml)
 
 Check a saved HTTP response against HeaderHound rules and enforce a minimum score offline. Use a sanitized fixture from your own integration tests to catch changes to CSP, HSTS, cookie flags and other browser security controls before deployment.
 
-Supply a snapshot with `scheme`, `status` and `headers`, or a sanitized JSON report from [HeaderHound 0.4.0](https://pypi.org/project/headerhound/0.4.0/). The Action evaluates stored observations offline. It never visits URLs in your report.
+Supply a snapshot with `scheme`, `status` and `headers`, or a sanitized JSON report from [HeaderHound 0.5.0](https://pypi.org/project/headerhound/0.5.0/). The Action evaluates stored observations offline. It never visits URLs in your report.
+
+## What changed in 1.3.0
+
+- Compare saved response bundles, including baselines saved by HeaderHound 0.5.0. Reports with failed routes are rejected as incomplete, even if every recorded score passes.
+- Reassess TLS, redirect and CORS preflight observations when present in a saved CLI report. A snapshot alone cannot establish connection behavior.
+- Review duplicate HSTS directives, Referrer-Policy fallback lists and cookie domain scope. These checks may change an existing score.
+- Export SARIF rules with CWE, OWASP and confidence labels. Treat them as pointers for review. Redirect findings omit hostnames from SARIF messages.
 
 ## Retest a CORS policy offline
 
@@ -15,7 +22,7 @@ Only review evidence you own or have explicit permission to assess. Respect the 
 After checkout, run this step against your own sanitized [response bundle](examples/retested.json) and [reviewed policy](examples/cors-policy.json). The sample compares two HTTPS routes with the [previous observations](examples/responses.json). The action never sends requests to the recorded site.
 
 ```yaml
-- uses: m-ramadan-sec/headerhound-action@v1.2.0
+- uses: m-ramadan-sec/headerhound-action@v1.3.0
   with:
     report: examples/retested.json
     baseline: examples/responses.json
@@ -25,7 +32,7 @@ After checkout, run this step against your own sanitized [response bundle](examp
 
 The sample passes. Swapping the two files reintroduces a retired origin on one route. The action fails with `CORS_ORIGIN_OUTSIDE_POLICY` even though both scores remain 100. The rule adds no score deduction. Use `fail-on: high` to enforce it without a baseline.
 
-Use the [CLI helper](https://github.com/m-ramadan-sec/headerhound/tree/v0.4.0#review-saved-routes-and-enforce-a-cors-policy) to select supported headers from existing application tests. Supply up to 32 unique 2xx paths on one HTTPS site. The separate `cors_allowed_origins` list matches exact HTTPS origins. An empty list permits no origin value. Missing headers provide no evidence of a grant. Only recorded responses are covered.
+Use the [CLI helper](https://github.com/m-ramadan-sec/headerhound/tree/v0.5.0#review-saved-routes-and-enforce-a-cors-policy) to select supported headers from existing application tests. Supply up to 32 unique 2xx paths on one HTTPS site. The separate `cors_allowed_origins` list matches exact HTTPS origins. An empty list permits no origin value. Missing headers provide no evidence of a grant. Only recorded responses are covered.
 
 ## Try it
 
@@ -61,7 +68,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: m-ramadan-sec/headerhound-action@v1.2.0
+      - uses: m-ramadan-sec/headerhound-action@v1.3.0
         id: review
         with:
           report: report.json
@@ -73,7 +80,7 @@ jobs:
 After checkout, use the step below with your own reviewed JSON files. For a reproducible example, copy the [three synthetic inputs](examples) into the same paths in a test repository. Both example reports score 100, but the current HSTS lifetime is shorter. The step should fail with one regression. Swap the report and baseline to see a passing run.
 
 ```yaml
-- uses: m-ramadan-sec/headerhound-action@v1.2.0
+- uses: m-ramadan-sec/headerhound-action@v1.3.0
   id: review
   with:
     report: examples/current.json
@@ -116,7 +123,7 @@ After checkout, use the step below with your own reviewed JSON files. For a repr
 
 For a short snapshot, supply one header mapping. Use synthetic values for Set-Cookie, optionally as an array. Scheme defaults to HTTPS and status to 200. The short snapshot uses a placeholder origin and no redirects, so domain scope and transport findings have limited context. Only rule identifiers and counts appear alongside the score and grade. The score is a prioritization aid. Do not commit signed URLs, private hostnames, real cookies, tokens or other secrets. Your workflow and its checkout still have access to any file you supply.
 
-The packaged [HeaderHound 0.4.0](https://github.com/m-ramadan-sec/headerhound/tree/v0.4.0/src/headerhound) modules are unmodified. This release adds saved route bundles and an optional exact CORS origin policy. Review score changes before upgrading. Their [upstream MIT license](headerhound/LICENSE) is included. No network client is bundled.
+The Action bundles the offline rules from [HeaderHound 0.5.0](https://github.com/m-ramadan-sec/headerhound/tree/v0.5.0/src/headerhound) with local URL parsing, a 32-response limit and additional SARIF redaction. Their [upstream MIT license](headerhound/LICENSE) is included. No network client is bundled.
 
 Run `python3 -B -m unittest -v` locally. [MIT license](LICENSE) · [Security](SECURITY.md)
 

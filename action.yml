@@ -1,5 +1,5 @@
 name: 'HeaderHound Snapshot Audit'
-description: 'Review saved responses offline, enforce CORS allowlists, compare HTTP security headers and export SARIF.'
+description: 'Compare saved HTTP headers offline, check CORS and TLS evidence, reject incomplete reports and export SARIF.'
 author: 'Mohamed Ramadan'
 branding:
   icon: 'shield'

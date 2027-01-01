@@ -51,6 +51,10 @@ def observations(raw):
     data = json.loads(raw, object_pairs_hook=_unique)
     if not isinstance(data, dict):
         raise ValueError
+    # CLI batches may contain successful observations alongside failed routes.
+    # An incomplete report must never be accepted as a passing CI baseline.
+    if "errors" in data and data["errors"] != []:
+        raise ValueError
     if "responses" in data or "format" in data:
         results = parse_responses(data)
     elif "reports" in data:

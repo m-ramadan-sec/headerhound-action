@@ -57,22 +57,41 @@ def sarif(reviews: list[Review], source: str, line: int) -> dict[str, Any]:
             if identity in seen:
                 continue
             seen.add(identity)
+            properties: dict[str, object] = {"tags": ["security"]}
+            if f.cwe:
+                properties.update(
+                    {
+                        "cwe": f.cwe,
+                        "tags": ["security", f.cwe, f"external/cwe/{f.cwe}"],
+                    }
+                )
+            if f.owasp:
+                properties["owasp"] = f.owasp
+            if f.confidence:
+                properties["confidence"] = f.confidence
             rules.setdefault(
                 f.code,
                 {
                     "id": f.code,
                     "shortDescription": {"text": f.code.replace("_", " ").capitalize()},
                     "help": {"text": f.remediation},
+                    "properties": properties,
                 },
             )
             label = "Regression. " if changed else ""
             if detail:
                 label += detail + ". "
+            # The redirect description can contain private hostnames.
+            description = (
+                "The redirect chain changes hostname."
+                if f.code == "REDIRECT_CROSS_ORIGIN"
+                else f.description
+            )
             results.append(
                 {
                     "ruleId": f.code,
                     "level": levels[f.severity],
-                    "message": {"text": f"{label}{f.description} {f.remediation} Route {route}."},
+                    "message": {"text": f"{label}{description} {f.remediation} Route {route}."},
                     "locations": [
                         {
                             "physicalLocation": {

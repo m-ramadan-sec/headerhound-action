@@ -200,3 +200,63 @@ class TestReportReview(unittest.TestCase):
         data["responses"][0]["headers"]["Cookie"] = "fixture_only"
         with self.assertRaises(ValueError):
             evaluate(json.dumps(data), 0)
+
+    def test_reject_incomplete_batches_on_both_sides(self):
+        from check import review
+        from headerhound.policy import Policy
+
+        row = json.loads(Path("examples/current.json").read_text())
+        complete = json.dumps({"reports": [row]})
+        for errors in [[{"error": "fixture_only"}], None, "invalid"]:
+            partial = json.dumps({"reports": [row], "errors": errors})
+            for args in [(partial, complete), (complete, partial)]:
+                with self.assertRaises(ValueError):
+                    review(*args, Policy({}, ()))
+
+    def test_saved_transport_without_network_or_hostnames_in_sarif(self):
+        from unittest.mock import patch
+
+        from check import review
+        from headerhound.policy import Policy
+        from headerhound.sarif import sarif
+
+        row = json.loads(Path("examples/current.json").read_text())
+        row["transport"] = {
+            "tls": {"available": True, "verified": True, "protocol": "TLSv1.1"},
+            "chain": [
+                {"url": "https://first.example.test/", "status_code": 301, "headers": {}},
+                {"url": row["final_url"], "status_code": 200, "headers": {}},
+            ],
+        }
+        with (
+            patch("socket.getaddrinfo", side_effect=AssertionError),
+            patch("socket.socket.connect", side_effect=AssertionError),
+        ):
+            reviews = review(json.dumps(row), None, Policy({}, ()))
+            doc = sarif(reviews, "report.json", 1)
+        driver = doc["runs"][0]["tool"]["driver"]
+        self.assertEqual(driver["version"], "0.5.0")
+        props = {r["id"]: r["properties"] for r in driver["rules"]}
+        self.assertIn("REDIRECT_CROSS_ORIGIN", props)
+        self.assertEqual(props["TLS_PROTOCOL_WEAK"]["cwe"], "CWE-326")
+        self.assertIn("owasp", props["TLS_PROTOCOL_WEAK"])
+        self.assertIn("confidence", props["TLS_PROTOCOL_WEAK"])
+        self.assertNotIn("example.test", json.dumps(doc))
+
+    def test_stricter_header_rules(self):
+        headers = json.loads(Path("example.json").read_text())["headers"]
+        cases = [
+            ("Strict-Transport-Security", "max-age=31536000; max-age=7", "HSTS_DISABLED"),
+            ("Referrer-Policy", "no-referrer, unsafe-url", "REFERRER_POLICY_WEAK"),
+            (
+                "Set-Cookie",
+                "id=fixture_only; Domain=snapshot.invalid; Secure",
+                "COOKIE_BROAD_DOMAIN",
+            ),
+        ]
+        for name, value, rule in cases:
+            with self.subTest(header=name):
+                raw = json.dumps({"headers": {**headers, name: value}})
+                _, lines, _ = evaluate(raw, 0)
+                self.assertIn(rule, str(lines))
+                self.assertNotIn("fixture_only", str(lines))
